@@ -3,6 +3,7 @@ import json
 from fastapi import APIRouter
 
 from app.agent.agent import ask, agent_executor
+from app.agent.memory import PostgresChatHistory
 from app.db.crud import save_message, get_messages
 from app.schemas.chat import ChatResponse, ChatRequest, ChatMessage
 from app.schemas.common import ApiResponse
@@ -34,6 +35,9 @@ async def chat_stream(req: ChatRequest):
     async def event_generator():
         full_reply = ""
         try:
+            # 必须在写入本轮用户消息之前取历史，否则这一轮的问题会在 chat_history 里重复出现一次
+            chat_history = PostgresChatHistory(req.session_id).messages
+
             # 用户消息在流开始时保存，和生成在同一生命周期内
             save_message(req.session_id, "user", req.content)
 
@@ -46,14 +50,13 @@ async def chat_stream(req: ChatRequest):
                     ori_filenames += doc.original_filename + '; '
                     doc_ids += str(doc.doc_id) + '; '
                 agent_input = (
-                    f'[系统提示] 用户刚刚上传了文件{ori_filenames}',
-                    f'doc_id={doc_ids}已入库完成',
+                    f'[系统提示] 用户刚刚上传了文件{ori_filenames}'
+                    f'doc_id={doc_ids}已入库完成\n'
                     f'用户说: {req.content}'
                 )
 
             async for event in agent_executor.astream_events(
-                    {"input": agent_input},
-                    config={"configurable": {"session_id": req.session_id}},
+                    {"input": agent_input, "chat_history": chat_history},
                     version="v2",
             ):
                 if event["event"] == "on_chat_model_stream":

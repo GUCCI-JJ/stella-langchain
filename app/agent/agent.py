@@ -27,7 +27,8 @@ agent_with_history = RunnableWithMessageHistory(
     agent_executor,
     get_session_history=lambda session_id: PostgresChatHistory(session_id=session_id),
     input_messages_key='input',
-    history_messages_key='history'
+    history_messages_key='chat_history',  # 必须和 prompt 里 MessagesPlaceholder('chat_history') 的名字一致，否则历史永远注入不进去
+    output_messages_key='output',
 )
 
 
