@@ -3,30 +3,22 @@ import pickle
 
 import chromadb
 from langchain_community.document_loaders import PyPDFLoader, Docx2txtLoader
-from langchain_openai import OpenAIEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_postgres import PGVector
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from sqlalchemy import create_engine
 
-from app.config import OPENAI_API_KEY, QWEN_API_KEY, QWEN_BASE_URL, DB_CONFIG, EMBEDDING_MODEL, CHROMA_HOST, CHROMA_PORT
+from app.config import OPENAI_API_KEY, DB_CONFIG, CHROMA_HOST, CHROMA_PORT
 
 PERSIS_DIR = 'chroma_db'
 
-'''
-To use it run `pip install -U `langchain-huggingface` and import as `from `langchain_huggingface import HuggingFaceEmbeddings``.
-  embeddings = HuggingFaceEmbeddings(model_name='BAAI/bge-large-zh-v1.5')
-'''
-
 _retriever = None
 
-embeddings = OpenAIEmbeddings(
-    model=EMBEDDING_MODEL,
-    api_key=QWEN_API_KEY,
-    base_url=QWEN_BASE_URL,
-    dimensions=1024,
-    check_embedding_ctx_length=False,  # 关键：禁止客户端 token 化
-)
+# 本地 embedding 模型：不再调用阿里云百炼在线接口，免费且无调用额度限制。
+# 注意：向量维度（768）与此前百炼模型（1024）不同，换模型后必须清空旧向量并重新入库，
+# 见 scripts/reset_chroma_collection.py。
+embeddings = HuggingFaceEmbeddings(model_name='BAAI/bge-base-zh-v1.5')
 
 chroma_client = chromadb.HttpClient(
     host=CHROMA_HOST,
